@@ -20,8 +20,10 @@ def add_csp_headers(response):
     if origin and origin in ALLOWED_ORIGINS:
         response.headers['Access-Control-Allow-Origin'] = origin
         response.vary.add('Origin')
-    # vulnerability: Security Misconfiguration
-    response.headers['Content-Security-Policy'] = "script-src 'self' 'unsafe-inline'"
+    # Strict CSP: only same-origin external scripts; no inline script/handlers.
+    response.headers['Content-Security-Policy'] = (
+        "script-src 'self'; object-src 'none'; base-uri 'self'"
+    )
     return response
 
 if __name__ == '__main__':
