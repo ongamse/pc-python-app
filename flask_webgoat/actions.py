@@ -1,5 +1,5 @@
-import pickle
 import base64
+import json
 import re
 from pathlib import Path
 import subprocess
@@ -70,8 +70,13 @@ def grep_processes():
 
 @bp.route("/deserialized_descr", methods=["POST"])
 def deserialized_descr():
+    # payload is URL-safe base64 of a UTF-8 JSON document (safe data-only format)
     pickled = request.form.get('pickled')
-    data = base64.urlsafe_b64decode(pickled)
-    # vulnerability: Insecure Deserialization
-    deserialized = pickle.loads(data)
+    if pickled is None:
+        return jsonify({"error": "pickled parameter is required"})
+    try:
+        data = base64.urlsafe_b64decode(pickled)
+        deserialized = json.loads(data.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        return jsonify({"error": "invalid payload: expected base64 encoded JSON"})
     return jsonify({"success": True, "description": str(deserialized)})
