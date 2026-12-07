@@ -19,8 +19,8 @@ def add_csp_headers(response):
     if origin and origin in ALLOWED_CORS_ORIGINS:
         response.headers['Access-Control-Allow-Origin'] = origin
         response.headers.add('Vary', 'Origin')
-    # vulnerability: Security Misconfiguration
-    response.headers['Content-Security-Policy'] = "script-src 'self' 'unsafe-inline'"
+    # No inline scripts: templates contain none, so only same-origin scripts are allowed.
+    response.headers['Content-Security-Policy'] = "script-src 'self'; object-src 'none'"
     return response
 
 if __name__ == '__main__':
