@@ -34,14 +34,12 @@ def create_user():
             402,
         )
 
-    # vulnerability: SQL Injection
-    query = (
-        "INSERT INTO user (username, password, access_level) VALUES ('%s', '%s', %d)"
-        % (username, password, int(access_level))
-    )
+    query = "INSERT INTO user (username, password, access_level) VALUES (?, ?, ?)"
+    # int() preserves the previous rejection of non-integer access levels
+    access_level = int(access_level)
 
     try:
-        query_db(query, [], False, True)
+        query_db(query, (username, password, access_level), False, True)
         return jsonify({"success": True})
     except sqlite3.Error as err:
         return jsonify({"error": "could not create user:" + err})
