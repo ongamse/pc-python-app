@@ -45,15 +45,24 @@ def log_entry():
 @bp.route("/grep_processes")
 def grep_processes():
     name = request.args.get("name")
-    # vulnerability: Remote Code Execution
+    if name is None:
+        return jsonify({"error": "name parameter is required"})
+    # No shell: fixed argv, and the filtering (grep) and column selection
+    # (awk '{print $11}') are done in Python so user input is never
+    # interpreted as a command.
     res = subprocess.run(
-        ["ps aux | grep " + name + " | awk '{print $11}'"],
-        shell=True,
+        ["ps", "aux"],
+        shell=False,
         capture_output=True,
     )
     if res.stdout is None:
         return jsonify({"error": "no stdout returned"})
-    out = res.stdout.decode("utf-8")
+    lines = res.stdout.decode("utf-8", errors="replace").split("\n")
+    out = ""
+    for line in lines:
+        if name in line:
+            fields = line.split()
+            out += (fields[10] if len(fields) > 10 else "") + "\n"
     names = out.split("\n")
     return jsonify({"success": True, "names": names})
 
