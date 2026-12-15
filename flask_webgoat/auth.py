@@ -1,7 +1,23 @@
+from urllib.parse import urlparse
+
 from flask import Blueprint, request, jsonify, session, redirect
 from . import query_db
 
 bp = Blueprint("auth", __name__)
+
+_DEFAULT_REDIRECT = "/status"
+
+
+def _safe_local_url(url):
+    """Return url only if it is a local absolute path, else a safe default."""
+    if not url or not url.startswith("/") or url.startswith("//"):
+        return _DEFAULT_REDIRECT
+    if "\\" in url or any(ord(c) < 0x20 or ord(c) == 0x7F for c in url):
+        return _DEFAULT_REDIRECT
+    parsed = urlparse(url)
+    if parsed.scheme or parsed.netloc:
+        return _DEFAULT_REDIRECT
+    return url
 
 
 @bp.route("/login", methods=["POST"])
@@ -38,7 +54,6 @@ def login_and_redirect():
     query = "SELECT id, username, access_level FROM user WHERE username = ? AND password = ?"
     result = query_db(query, (username, password), True)
     if result is None:
-        # vulnerability: Open Redirect
-        return redirect(url)
+        return redirect(_safe_local_url(url))
     session["user_info"] = (result[0], result[1], result[2])
     return jsonify({"success": True})
