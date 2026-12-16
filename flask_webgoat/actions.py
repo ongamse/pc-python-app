@@ -1,5 +1,6 @@
 import pickle
 import base64
+import re
 from pathlib import Path
 import subprocess
 
@@ -44,15 +45,25 @@ def log_entry():
 @bp.route("/grep_processes")
 def grep_processes():
     name = request.args.get("name")
-    # vulnerability: Remote Code Execution
+    if name is None:
+        return jsonify({"error": "name parameter is required"})
+    if not re.fullmatch(r"[A-Za-z0-9_.\-]{1,64}", name):
+        return jsonify({"error": "invalid name"})
+    # No shell: run ps with a fixed argv and filter/extract in Python.
     res = subprocess.run(
-        ["ps aux | grep " + name + " | awk '{print $11}'"],
-        shell=True,
+        ["ps", "aux"],
+        shell=False,
         capture_output=True,
+        check=False,
     )
     if res.stdout is None:
         return jsonify({"error": "no stdout returned"})
-    out = res.stdout.decode("utf-8")
+    lines = res.stdout.decode("utf-8", errors="replace").splitlines()
+    out = ""
+    for line in lines:
+        if name in line:
+            fields = line.split()
+            out += (fields[10] if len(fields) > 10 else "") + "\n"
     names = out.split("\n")
     return jsonify({"success": True, "names": names})
 
