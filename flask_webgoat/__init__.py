@@ -19,7 +19,10 @@ def query_db(query, args=(), one=False, commit=False):
 
 def create_app():
     app = Flask(__name__)
-    app.secret_key = "aeZ1iwoh2ree2mo0Eereireong4baitixaixu5Ee"
+    # The previous hard-coded key remains in git history and must be rotated.
+    # Load from the environment; fall back to a random per-process key so the
+    # app still starts (sessions then reset on restart / differ per worker).
+    app.secret_key = os.environ.get("FLASK_SECRET_KEY") or os.urandom(32)
 
     db_path = Path(DB_FILENAME)
     if db_path.exists():
