@@ -1,7 +1,25 @@
+from urllib.parse import urlparse
+
 from flask import Blueprint, request, jsonify, session, redirect
 from . import query_db
 
 bp = Blueprint("auth", __name__)
+
+
+def _safe_local_path(target, fallback="/"):
+    """Return target only if it is a same-site relative path, else fallback."""
+    if not isinstance(target, str) or not target.startswith("/"):
+        return fallback
+    # Reject scheme-relative URLs, backslash tricks and control characters
+    # (browsers strip tabs/newlines and treat "\" like "/").
+    if target.startswith("//") or "\\" in target:
+        return fallback
+    if any(ord(c) < 0x20 or ord(c) == 0x7F for c in target):
+        return fallback
+    parsed = urlparse(target)
+    if parsed.scheme or parsed.netloc:
+        return fallback
+    return target
 
 
 @bp.route("/login", methods=["POST"])
@@ -38,7 +56,6 @@ def login_and_redirect():
     query = "SELECT id, username, access_level FROM user WHERE username = ? AND password = ?"
     result = query_db(query, (username, password), True)
     if result is None:
-        # vulnerability: Open Redirect
-        return redirect(url)
+        return redirect(_safe_local_path(url))
     session["user_info"] = (result[0], result[1], result[2])
     return jsonify({"success": True})
