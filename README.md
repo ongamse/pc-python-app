@@ -28,6 +28,11 @@ FLASK_APP=run.py flask run
 Optionally set `FLASK_SECRET_KEY` to a long random value to keep sessions valid
 across restarts. If unset, a random per-process key is generated at startup.
 
+Optionally set `CORS_ALLOWED_ORIGINS` to a comma-separated list of exact origins
+(e.g. `https://app.example.com`) that may make cross-origin requests. If unset
+or empty, no `Access-Control-Allow-Origin` header is sent. Wildcards are ignored
+and credentials are not allowed.
+
 ### Vulnerabilities
 
 This project contains the following vulnerabilities:
@@ -55,6 +60,5 @@ $ grep vulnerability . -R -n | grep -v README
 ./flask_webgoat/actions.py:35:        # vulnerability: Directory Traversal
 ./flask_webgoat/auth.py:45:        # vulnerability: Open Redirect
 ./flask_webgoat/__init__.py:12:        # vulnerability: Sensitive Data Exposure
-./run.py:7:    # vulnerability: Broken Access Control
-./run.py:9:    # vulnerability: Security Misconfiguration
+./run.py:23:    # vulnerability: Security Misconfiguration
 ```
