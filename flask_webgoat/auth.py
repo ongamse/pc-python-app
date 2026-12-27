@@ -1,7 +1,29 @@
+from urllib.parse import urlparse
+
 from flask import Blueprint, request, jsonify, session, redirect
 from . import query_db
 
 bp = Blueprint("auth", __name__)
+
+
+def _safe_redirect_target(url):
+    """Return a same-site relative path for url, or None if it is not safe."""
+    if any(c in url for c in ("\\", "\r", "\n", "\t")):
+        return None
+    parsed = urlparse(url)
+    # Absolute URL pointing at this very host: reduce it to its path.
+    if parsed.scheme in ("http", "https") and parsed.netloc == request.host:
+        path = parsed.path or "/"
+        if parsed.query:
+            path += "?" + parsed.query
+        url = path
+        parsed = urlparse(url)
+    if parsed.scheme or parsed.netloc:
+        return None
+    # Must be an absolute path on this site and not protocol-relative ("//host").
+    if not url.startswith("/") or url.startswith("//"):
+        return None
+    return url
 
 
 @bp.route("/login", methods=["POST"])
@@ -14,12 +36,8 @@ def login():
             400,
         )
 
-    # vulnerability: SQL Injection
-    query = (
-        "SELECT id, username, access_level FROM user WHERE username = '%s' AND password = '%s'"
-        % (username, password)
-    )
-    result = query_db(query, [], True)
+    query = "SELECT id, username, access_level FROM user WHERE username = ? AND password = ?"
+    result = query_db(query, (username, password), True)
     if result is None:
         return jsonify({"bad_login": True}), 400
     session["user_info"] = (result[0], result[1], result[2])
@@ -42,7 +60,9 @@ def login_and_redirect():
     query = "SELECT id, username, access_level FROM user WHERE username = ? AND password = ?"
     result = query_db(query, (username, password), True)
     if result is None:
-        # vulnerability: Open Redirect
-        return redirect(url)
+        safe_url = _safe_redirect_target(url)
+        if safe_url is None:
+            return jsonify({"error": "url parameter must be a same-site URL"}), 400
+        return redirect(safe_url)
     session["user_info"] = (result[0], result[1], result[2])
     return jsonify({"success": True})
